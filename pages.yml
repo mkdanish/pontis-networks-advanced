@@ -1,0 +1,43 @@
+# Optional: puts a playable copy at https://mkdanish.github.io/pontis-networks-advanced/
+# Turn it on once in Settings > Pages > Build and deployment > Source: GitHub Actions,
+# or delete this file if you would rather not host a demo.
+name: Demo pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Lay out the site
+        run: |
+          mkdir -p _site
+          cp dist/PontisNetworks-Advanced-ENARSI.html _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

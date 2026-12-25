@@ -1,0 +1,25 @@
+{
+  "name": "pontis-networks-advanced",
+  "version": "1.1.0",
+  "description": "CCNP ENARSI trainer: IOS command-line labs on simulated routers, trouble tickets, flashcard drills and practice exams. Runs in a browser, offline, from one HTML file.",
+  "keywords": ["ccnp", "enarsi", "300-410", "networking", "study", "flashcards", "spaced-repetition", "lab", "simulator", "practice-exam"],
+  "homepage": "https://github.com/mkdanish/pontis-networks-advanced",
+  "repository": { "type": "git", "url": "git+https://github.com/mkdanish/pontis-networks-advanced.git" },
+  "bugs": { "url": "https://github.com/mkdanish/pontis-networks-advanced/issues" },
+  "author": "Muhammad Khan",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/run-labs.mjs && node test/run-tickets.mjs && node test/content.mjs",
+    "test:ui": "node build.mjs && node test/ui-run.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/ibm-plex-sans-condensed": "^5.3.1",
+    "esbuild": "^0.28.2"
+  }
+}

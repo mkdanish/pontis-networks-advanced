@@ -1,0 +1,52 @@
+// Study Along in the browser: every chapter renders, search, self-checks, read marks, links to practice, phone width.
+import { PAGE, edition } from './ed.mjs';
+import { mkdirSync } from 'fs';
+import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
+mkdirSync('shots', { recursive: true });
+const E = await edition(), IDS = E.OBJECTIVES.map((o) => o.id);
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+const errs = [];
+p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const overflow = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+await p.goto(PAGE + '#/study'); await p.waitForTimeout(300);
+ok(await p.locator('.tabs a[aria-current]').innerText() === 'Study Along', 'the tab is current');
+ok(await p.locator('.study-row').count() === IDS.length, `list shows ${IDS.length} chapters`);
+await p.screenshot({ path: `shots/study-${E.EXAM.name}.png` });
+await p.fill('.deck-find', 'netflow'); await p.waitForTimeout(100);
+const hits = await p.locator('.rack li:not([hidden])').count();
+ok(hits >= 1 && hits < IDS.length, `search narrows the list (${hits})`);
+await p.fill('.deck-find', 'zzzz'); ok(await p.locator('text=No chapter contains').isVisible(), 'empty search says so');
+let bad = [];
+for (const id of IDS) {
+  await p.goto(PAGE + '#/study/' + id); await p.waitForTimeout(40);
+  const r = await p.evaluate(() => ({ h1: document.querySelector('h1').textContent, raw: [...document.querySelectorAll('.doc p,.doc li,.doc td,.doc th,.doc summary,.doc h2')].map((e) => { const c = e.cloneNode(true); c.querySelectorAll('code').forEach((x) => x.remove()); return c.textContent; }).filter((t) => /\*\*|`|\u0001|(^|\s)\*\w/.test(t)), links: [...document.querySelectorAll('.src a')].every((a) => a.protocol === 'https:' && a.rel.includes('noopener')), prac: document.querySelectorAll('.practise a').length }));
+  if (!r.h1.startsWith(id + ' ') || r.raw.length || !r.links || !r.prac || await overflow() > 0) bad.push(id + ' ' + JSON.stringify(r));
+}
+ok(!bad.length, 'every chapter renders cleanly, with sources and practice links ' + bad.join('; ').slice(0, 900));
+await p.goto(PAGE + '#/study/' + IDS[0]); await p.waitForTimeout(100);
+await p.screenshot({ path: `shots/chapter-${E.EXAM.name}.png` });
+ok(!(await p.locator('.self p').first().isVisible()), 'answers start hidden');
+await p.locator('.self summary').first().click(); ok(await p.locator('.self p').first().isVisible(), 'and open on click');
+await p.locator('.toc .link').nth(1).click(); await p.waitForTimeout(100);
+ok((await p.locator('.doc > h2').nth(1).boundingBox()).y >= 56, 'contents link lands below the header');
+await p.click('button:has-text("Mark as read")'); await p.reload(); await p.waitForTimeout(150);
+ok(await p.locator('button:has-text("Mark as unread")').count() === 1, 'read mark survives a reload');
+await p.click('.steps .next'); await p.waitForTimeout(100); ok(p.url().endsWith('/study/' + IDS[1]) && await p.evaluate(() => scrollY) === 0, 'next chapter opens at the top');
+const quizId = IDS.find((id) => E.BANK.filter((q) => q.obj === id).length);
+await p.goto(PAGE + '#/study/' + quizId); await p.waitForTimeout(100);
+await p.click('.practise a:has-text("Quiz")'); await p.waitForTimeout(200);
+ok(p.url().endsWith('#/exam') && await p.evaluate(() => /question/i.test(document.getElementById('view').innerText)), 'topic quiz starts');
+await p.goto(PAGE + '#/study/99.9'); await p.waitForTimeout(150); ok(p.url().endsWith('#/study'), 'an unknown chapter goes back to the list');
+await p.click('#themeb'); await p.goto(PAGE + '#/study/' + IDS[3]); await p.waitForTimeout(100);
+await p.screenshot({ path: `shots/chapter-light-${E.EXAM.name}.png` });
+await p.setViewportSize({ width: 390, height: 844 });
+let wide = [];
+for (const id of IDS) { await p.goto(PAGE + '#/study/' + id); await p.waitForTimeout(30); if (await overflow() > 0) wide.push(id); }
+ok(!wide.length, 'no sideways scrolling at phone width ' + wide.join());
+await p.screenshot({ path: `shots/chapter-phone-${E.EXAM.name}.png` });
+await p.goto(PAGE + '#/study'); await p.waitForTimeout(100); await p.screenshot({ path: `shots/study-phone-${E.EXAM.name}.png` });
+ok(!errs.length, 'no console or page errors ' + errs.join(' | '));
+await b.close();
