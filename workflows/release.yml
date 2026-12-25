@@ -1,0 +1,34 @@
+# Tag a version (git tag v1.1.0 && git push --tags) and this builds the single HTML
+# file and attaches it to the release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Publish the release with the file attached
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/PontisNetworks-Advanced-ENARSI.html
+          generate_release_notes: true
+          body: |
+            Download **PontisNetworks-Advanced-ENARSI.html** and open it in any current browser.
+            It is one self-contained file: no install, no account, works offline.
+            Progress is saved in that browser.
